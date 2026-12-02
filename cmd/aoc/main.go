@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/Mapnbp/Advent-of-Code-2026/pkg/aoc"
+
+	_ "github.com/Mapnbp/Advent-of-Code-2026/days/day01"
 )
 
 func main() {
