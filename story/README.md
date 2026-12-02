@@ -13,4 +13,7 @@ The mission has a strict deadline: return with the needed supplies by December 1
 ### Day 1: Dusty Shed
 In a dusty, cobweb-filled shed on the edge of the North Pole complex, the elves are preparing a giant Christmas train for immediate departure. Before the train can leave, they need to locate six remaining types of supplies stored across crates, tanks, boxes, and bins. The inventory records were lost, leaving only a raw list of numeric container IDs. First, we located the gizmos, contraptions, and apparatuses by finding the three most common IDs. Then, to help the elves track down the scarce thingamabobs, thingamajigs, and screws, we identified the three least common IDs so the train could finish loading.
 
+### Day 2: Fulminating Farmland
+The train reaches its first stop: a large farm that harvests thunder from passing storms while tending crops. Stepping away from the noisy crates being loaded, we meet elves working on a farming robot that follows a repeating six-color waypoint sequence (`roygbv`). Starting from a red waypoint, we trace the robot's program to determine the total distance it travels.
+
 For the day-by-day progression, see the [Timeline](timeline.md).

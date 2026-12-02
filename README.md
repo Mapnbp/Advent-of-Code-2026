@@ -32,6 +32,7 @@ go run ./cmd/aoc -all
 | Day | Title | Part 1 | Part 2 | Complexity | Solution Time (10.5k IDs) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | ~0.077 ms (Go) / ~0.035 ms (asm, 0 allocs) | [Day 1](days/day01/README.md) / [Hyper](hyper-optimizations/day01/README.md) |
+| [02](days/day02/) | Fulminating Farmland | Done (Part 1) | Pending | O(N) time, O(1) space | ~0.006 ms (1.7k instr) | [Day 2](days/day02/README.md) |
 
 ### Day 1 Optimization Notes
 
