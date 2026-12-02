@@ -17,6 +17,14 @@ Key optimizations in `asm_amd64.s`:
 
 We also benchmarked an AVX2 32-byte whitespace-skipping variant (`VMOVDQU` + `VPCMPGTB` + `VPMOVMSKB` + `TZCNTL`) with branchless `CMOV`/`SETEQ` updates. On this workload, it ran in `~61.8 us/op` versus `~34.7-35.5 us/op` for the unrolled scalar loop. Because whitespace separators are only 1 byte wide between short 2-digit numbers, issuing a 32-byte vector load and bitmask extraction on every single separator costs more than a branch-predicted `CMPB`, and a 99.94%-predicted `JNZ` on `unique` beats executing `SETEQ` + `CMOV` on every iteration.
 
+## Optimization Limits (Operations, Memory, and Time)
+
+At `~34.7-35.5 us` for `10,500` IDs (`31,500` bytes) and `0 B/op` (`0 allocs/op`) in `Part1Int64`/`Part2Int64`, this implementation sits at the practical limit for unordered variable-width ASCII integers on x86-64 without AVX-512:
+
+1. **Asymptotic operations**: Every byte of the `O(N)` input must be parsed once, and Part 2 requires a final `O(U)` pass over distinct counters because an ID seen once early in the file can reappear at the end.
+2. **Memory vs. time**: Each of the `N` occurrences must increment its counter. Keeping `[1024]int` (`8 KB`) on the stack fits the entire table inside L1 data cache with zero heap allocations.
+3. **Batch/SIMD boundary**: Variable-length tokens (1 to 3 digits) and random-index `counts[val]++` updates cannot be scatter-added in AVX2, making unrolled scalar assembly faster than 32-byte vectorization here.
+
 ## Benchmark Comparison
 
 Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) with ~10,500 IDs:

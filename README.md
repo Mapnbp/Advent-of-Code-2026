@@ -31,4 +31,8 @@ go run ./cmd/aoc -all
 
 | Day | Title | Part 1 | Part 2 | Complexity | Solution Time (10.5k IDs) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | ~0.077 ms (Go) / ~0.035 ms (asm) | [Day 1](days/day01/README.md) / [Hyper](hyper-optimizations/day01/README.md) |
+| [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | ~0.077 ms (Go) / ~0.035 ms (asm, 0 allocs) | [Day 1](days/day01/README.md) / [Hyper](hyper-optimizations/day01/README.md) |
+
+### Day 1 Optimization Notes
+
+For Day 1 (`10,500` IDs, `31,500` bytes in benchmark; `1,961` IDs, `7,844` bytes in `input.txt`), the `amd64` assembly version reaches the practical limit on x86-64 (`~34.7 us`, `0 B/op`, `0 allocs/op` via `Part1Int64`/`Part2Int64`). An `8 KB` stack array keeps all `N` counter increments inside L1 data cache, unrolled 1 to 3 digit parsing avoids loop and bounds checks, and scalar assembly outperforms AVX2 batching because variable-length tokens and random-index increments cannot be scatter-added in AVX2.
