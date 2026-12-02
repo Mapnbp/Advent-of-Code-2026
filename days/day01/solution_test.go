@@ -32,6 +32,11 @@ func TestDay01(t *testing.T) {
 			want:  "6000",
 		},
 		{
+			name:  "fallback to map for negative and large IDs",
+			input: "-5 5000 -5 10 5000 10 5000 -5 10 99999",
+			want:  "-250000",
+		},
+		{
 			name:    "fewer than three unique IDs",
 			input:   "12 12 5 5 12",
 			wantErr: true,
