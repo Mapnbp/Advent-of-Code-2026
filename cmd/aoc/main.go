@@ -9,6 +9,7 @@ import (
 	"github.com/Mapnbp/Advent-of-Code-2026/pkg/aoc"
 
 	_ "github.com/Mapnbp/Advent-of-Code-2026/days/day01"
+	_ "github.com/Mapnbp/Advent-of-Code-2026/days/day02"
 )
 
 func main() {
