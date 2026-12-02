@@ -5,6 +5,7 @@ Optimal Go solutions for Advent of Code 2026, written with clean architecture, z
 ## Repository Structure
 
 - [`days/`](days/) contains one directory per day (`day01`, `day02`, and so on) with the solution, tests, benchmarks, and a short technical write-up.
+- [`hyper-optimizations/`](hyper-optimizations/) explores architecture-specific assembly kernels and low-level optimizations compared against the clean Go baseline.
 - [`story/`](story/) holds the [edition narrative](story/README.md) and [chronological timeline](story/timeline.md) connecting each puzzle to the North Pole storyline.
 - [`docs/`](docs/) covers [standard workflows](docs/workflows.md) and [Go patterns and optimization notes](docs/go-patterns.md).
 - [`pkg/aoc/`](pkg/aoc/) provides shared byte-level parsing utilities and the day registry.
