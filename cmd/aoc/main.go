@@ -59,14 +59,15 @@ func runDay(day int, customInput string) error {
 	if err != nil {
 		return fmt.Errorf("part 1: %w", err)
 	}
+	fmt.Printf("Day %02d\n  Part 1: %-20s (%s)\n", day, p1, d1)
 
 	t2 := time.Now()
 	p2, err := solver.Part2(input)
 	d2 := time.Since(t2)
 	if err != nil {
-		return fmt.Errorf("part 2: %w", err)
+		fmt.Printf("  Part 2: pending (%v)\n", err)
+		return nil
 	}
-
-	fmt.Printf("Day %02d\n  Part 1: %-20s (%s)\n  Part 2: %-20s (%s)\n", day, p1, d1, p2, d2)
+	fmt.Printf("  Part 2: %-20s (%s)\n", p2, d2)
 	return nil
 }
