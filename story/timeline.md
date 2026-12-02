@@ -5,4 +5,4 @@ A chronological log of locations, events, and techniques used across the 2026 ed
 | Day | Title | Location | Story Event | Algorithm or Technique |
 | --- | --- | --- | --- | --- |
 | 01 | Dusty Shed | Outskirts of the North Pole complex | Bad weather grounds supply planes. Elves uncover a giant Christmas train in an old shed and need to locate missing supplies before December 12. | Linear frequency counting and top-k selection |
-| 02 | Fulminating Farmland | Storm-harvesting farm (first train stop) | Elves load thunder crates onto the train while we calculate the travel distance of a waypoint-following farming robot. | O(1) lookup table and single-pass modular arithmetic |
+| 02 | Fulminating Farmland | Storm-harvesting farm (first train stop) | Elves load thunder crates onto the train while we measure and then rearrange a waypoint-following farming robot's program to maximize travel distance. | O(1) lookup table and greedy color-group counting |

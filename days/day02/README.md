@@ -4,15 +4,16 @@
 
 At the first stop of the Christmas train, a large farm collects thunder from passing storms while tending crops with an automated waypoint robot. Waypoints repeat in a 6-color cycle (`r`, `o`, `y`, `g`, `b`, `v`), starting at `r`.
 
-For Part 1, each instruction moves the robot forward to the next waypoint matching the target color, and we compute the total distance traveled.
+- **Part 1**: Compute the total distance traveled following the instructions in order.
+- **Part 2**: Rearrange the instructions so that each step picks the remaining color that travels the furthest, and compute the resulting total distance.
 
 ## Approach and Complexity
 
 1. **Direct 256-byte lookup table**: `colorIndex` maps each ASCII color byte directly to `0..5` (or `-1` for invalid bytes) in `O(1)` without branching.
-2. **Branchless-style modular step**: For each instruction, `step = target - pos` (adding `6` when `step <= 0` so staying on the same color advances a full 6-step cycle).
-3. **Zero working allocations**: Operates directly on `[]byte` in a single pass.
+2. **Part 1**: Single pass over the input summing `step = target - pos` (adding `6` when `step <= 0`).
+3. **Part 2**: Single pass to tally color frequencies into a stack-allocated `[6]int`. Because staying on the current color always yields the maximum step (`6`), all remaining copies of `pos` are consumed in bulk (`counts[pos] * 6`), and the loop only searches `d = 5..1` at most 6 times total to transition to the furthest available color.
 
-- **Time Complexity**: `O(N)` where `N` is the number of instructions.
+- **Time Complexity**: `O(N)` for both parts (`O(N + 36)` for Part 2).
 - **Space Complexity**: `O(1)` auxiliary space.
 
 ## Benchmarks
@@ -20,7 +21,8 @@ For Part 1, each instruction moves the robot forward to the next waypoint matchi
 Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) with `1,700` instructions:
 
 ```text
-BenchmarkPart1-8   212728   5869 ns/op   4 B/op   1 allocs/op
+BenchmarkPart1-8   376268   3924 ns/op   4 B/op   1 allocs/op
+BenchmarkPart2-8   447351   3021 ns/op   5 B/op   1 allocs/op
 ```
 
 ## Running
