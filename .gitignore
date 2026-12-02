@@ -29,6 +29,9 @@ go.work.sum
 # env file
 .env
 
+# Advent of Code personal puzzle inputs (per Eric Wastl's request)
+**/input.txt
+
 # Editor/IDE
 # .idea/
 # .vscode/

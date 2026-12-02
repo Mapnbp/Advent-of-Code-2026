@@ -1,2 +1,33 @@
-# Advent-of-Code-2026
-Advent of Code is an annual set of Christmas-themed programming challenges that follow a story about North Pole elves making the necessary preparations for the holiday festivities—a story that unfolds day by day, much like opening an Advent calendar. It has been running since 2015.
+# Advent of Code 2026 in Go
+
+Optimal Go solutions for Advent of Code 2026, written with clean architecture, zero-allocation parsing where practical, unit tests, benchmarks, and notes on the story as it unfolds.
+
+## Repository Structure
+
+- [`days/`](days/) contains one directory per day (`day01`, `day02`, and so on) with the solution, tests, benchmarks, and a short technical write-up.
+- [`story/`](story/) holds the [edition narrative](story/README.md) and [chronological timeline](story/timeline.md) connecting each puzzle to the North Pole storyline.
+- [`docs/`](docs/) covers [standard workflows](docs/workflows.md) and [Go patterns and optimization notes](docs/go-patterns.md).
+- [`pkg/aoc/`](pkg/aoc/) provides shared byte-level parsing utilities and the day registry.
+- [`cmd/aoc/`](cmd/aoc/) is a small CLI runner to execute and time any registered day.
+
+## Running Solutions
+
+```powershell
+# Run all unit tests
+go test ./...
+
+# Run benchmarks with memory allocation stats
+go test -bench=. -benchmem ./...
+
+# Run a specific day (reads days/day01/input.txt by default)
+go run ./cmd/aoc -day 1
+
+# Run all registered days
+go run ./cmd/aoc -all
+```
+
+## Progress
+
+| Day | Title | Part 1 | Part 2 | Complexity | Notes |
+| --- | --- | --- | --- | --- | --- |
+| [01](days/day01/) | Dusty Shed | Pending | Pending | O(N) time, O(U) space | [Day 1 README](days/day01/README.md) |

@@ -1,0 +1,16 @@
+# Story: Advent of Code 2026
+
+This directory follows the narrative of Advent of Code 2026, keeping track of the setting, the problem the elves are trying to solve, and how each daily puzzle fits into the larger mission.
+
+## Premise
+
+Early December brings severe weather to the North Pole complex. Supply planes are grounded, leaving the workshops short on parts needed to finish Christmas presents on time. With air transport out of the question, the elves turn to an old backup plan hidden in a dusty shed on the outskirts of the complex: a giant Christmas train connected to an older rail network.
+
+The mission has a strict deadline: return with the needed supplies by December 12.
+
+## Chapters
+
+### Day 1: Dusty Shed
+In a dusty, cobweb-filled shed on the edge of the North Pole complex, the elves are preparing a giant Christmas train for immediate departure. Before the train can leave, they need to locate six remaining types of supplies stored across crates, tanks, boxes, and bins. The inventory records were lost, leaving only a raw list of numeric container IDs. To find the gizmos, contraptions, and apparatuses, the first step is to identify the three most common IDs in the shed.
+
+For the day-by-day progression, see the [Timeline](timeline.md).
