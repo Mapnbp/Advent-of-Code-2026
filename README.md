@@ -29,6 +29,6 @@ go run ./cmd/aoc -all
 
 ## Progress
 
-| Day | Title | Part 1 | Part 2 | Complexity | Notes |
-| --- | --- | --- | --- | --- | --- |
-| [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | [Day 1 README](days/day01/README.md) |
+| Day | Title | Part 1 | Part 2 | Complexity | Solution Time (10.5k IDs) | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | ~0.077 ms (Go) / ~0.035 ms (asm) | [Day 1](days/day01/README.md) / [Hyper](hyper-optimizations/day01/README.md) |
