@@ -30,4 +30,4 @@ go run ./cmd/aoc -all
 
 | Day | Title | Part 1 | Part 2 | Complexity | Notes |
 | --- | --- | --- | --- | --- | --- |
-| [01](days/day01/) | Dusty Shed | Done (Part 1) | Pending | O(N) time, O(U) space | [Day 1 README](days/day01/README.md) |
+| [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | [Day 1 README](days/day01/README.md) |
