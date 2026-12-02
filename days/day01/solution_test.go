@@ -7,17 +7,24 @@ import (
 
 const exampleInput = "57 57 55 57 76 78 57 45 43 78 43 76 43 78 57 45 57 76 43 43 76"
 
-func TestPart1(t *testing.T) {
+func TestDay01(t *testing.T) {
 	tests := []struct {
 		name    string
+		part2   bool
 		input   string
 		want    string
 		wantErr bool
 	}{
 		{
-			name:  "official example",
+			name:  "part 1 official example",
 			input: exampleInput,
 			want:  "186276",
+		},
+		{
+			name:  "part 2 official example",
+			part2: true,
+			input: exampleInput,
+			want:  "193050",
 		},
 		{
 			name:  "multiline and windows newlines",
@@ -44,7 +51,11 @@ func TestPart1(t *testing.T) {
 	solver := Solver{}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := solver.Part1([]byte(tc.input))
+			fn := solver.Part1
+			if tc.part2 {
+				fn = solver.Part2
+			}
+			got, err := fn([]byte(tc.input))
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got nil (answer %q)", got)
@@ -55,21 +66,26 @@ func TestPart1(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if got != tc.want {
-				t.Errorf("Part1() = %q, want %q", got, tc.want)
+				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
 func BenchmarkPart1(b *testing.B) {
-	// Repeat the example 500 times (~10,500 IDs) to benchmark realistic input size.
-	input := bytes.Repeat([]byte(exampleInput+"\n"), 500)
-	solver := Solver{}
+	benchmarkSolve(b, Solver{}.Part1)
+}
 
+func BenchmarkPart2(b *testing.B) {
+	benchmarkSolve(b, Solver{}.Part2)
+}
+
+func benchmarkSolve(b *testing.B, fn func([]byte) (string, error)) {
+	input := bytes.Repeat([]byte(exampleInput+"\n"), 500)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		if _, err := solver.Part1(input); err != nil {
+		if _, err := fn(input); err != nil {
 			b.Fatal(err)
 		}
 	}

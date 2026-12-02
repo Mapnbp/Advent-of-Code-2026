@@ -1,8 +1,8 @@
 package day01
 
 import (
-	"errors"
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/Mapnbp/Advent-of-Code-2026/pkg/aoc"
@@ -15,8 +15,17 @@ func init() {
 // Solver implements the Advent of Code 2026 Day 1 solution.
 type Solver struct{}
 
-// Part1 finds the three most common container IDs and returns their product.
+// Part1 returns the product of the three most common container IDs.
 func (Solver) Part1(input []byte) (string, error) {
+	return solve(input, true)
+}
+
+// Part2 returns the product of the three least common container IDs.
+func (Solver) Part2(input []byte) (string, error) {
+	return solve(input, false)
+}
+
+func solve(input []byte, mostCommon bool) (string, error) {
 	counts, err := countIDs(input)
 	if err != nil {
 		return "", err
@@ -26,9 +35,17 @@ func (Solver) Part1(input []byte) (string, error) {
 	}
 
 	var top [3]struct{ id, freq int }
+	if !mostCommon {
+		top = [3]struct{ id, freq int }{{freq: math.MaxInt}, {freq: math.MaxInt}, {freq: math.MaxInt}}
+	}
+
 	for id, freq := range counts {
 		for j := range 3 {
-			if freq > top[j].freq || (freq == top[j].freq && id > top[j].id) {
+			better := freq > top[j].freq || (freq == top[j].freq && id > top[j].id)
+			if !mostCommon {
+				better = freq < top[j].freq || (freq == top[j].freq && id < top[j].id)
+			}
+			if better {
 				copy(top[j+1:], top[j:])
 				top[j].id, top[j].freq = id, freq
 				break
@@ -38,11 +55,6 @@ func (Solver) Part1(input []byte) (string, error) {
 
 	prod := int64(top[0].id) * int64(top[1].id) * int64(top[2].id)
 	return strconv.FormatInt(prod, 10), nil
-}
-
-// Part2 is a placeholder until Day 1 Part 2 is unlocked.
-func (Solver) Part2(input []byte) (string, error) {
-	return "", errors.New("part 2 not implemented yet")
 }
 
 func countIDs(b []byte) (map[int]int, error) {
