@@ -8,38 +8,69 @@ import (
 func TestDay02(t *testing.T) {
 	tests := []struct {
 		name    string
+		part2   bool
 		input   string
 		want    string
 		wantErr bool
 	}{
 		{
-			name:  "obbvb example",
+			name:  "part 1 obbvb example",
 			input: "obbvb",
 			want:  "16",
 		},
 		{
-			name:  "roygbv example",
+			name:  "part 1 roygbv example",
 			input: "roygbv",
 			want:  "11",
 		},
 		{
-			name:  "vbgyor example",
+			name:  "part 1 vbgyor example",
 			input: "vbgyor",
 			want:  "30",
 		},
 		{
-			name:  "vvvvvv example",
+			name:  "part 1 vvvvvv example",
 			input: "vvvvvv",
 			want:  "35",
 		},
 		{
-			name:  "trailing newline",
+			name:  "part 1 trailing newline",
 			input: "obbvb\r\n",
 			want:  "16",
 		},
 		{
-			name:    "invalid instruction",
+			name:    "part 1 invalid instruction",
 			input:   "obx",
+			wantErr: true,
+		},
+		{
+			name:  "part 2 rybryb example",
+			part2: true,
+			input: "rybryb",
+			want:  "32",
+		},
+		{
+			name:  "part 2 vrvbvg example",
+			part2: true,
+			input: "vrvbvg",
+			want:  "33",
+		},
+		{
+			name:  "part 2 groovyyoyo example",
+			part2: true,
+			input: "groovyyoyo",
+			want:  "55",
+		},
+		{
+			name:  "part 2 roygbvroygbvroygbv example",
+			part2: true,
+			input: "roygbvroygbvroygbv",
+			want:  "103",
+		},
+		{
+			name:    "part 2 invalid instruction",
+			part2:   true,
+			input:   "ryb?",
 			wantErr: true,
 		},
 	}
@@ -47,7 +78,11 @@ func TestDay02(t *testing.T) {
 	solver := Solver{}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := solver.Part1([]byte(tc.input))
+			fn := solver.Part1
+			if tc.part2 {
+				fn = solver.Part2
+			}
+			got, err := fn([]byte(tc.input))
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got nil (answer %q)", got)
@@ -58,19 +93,26 @@ func TestDay02(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if got != tc.want {
-				t.Errorf("Part1() = %q, want %q", got, tc.want)
+				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
 func BenchmarkPart1(b *testing.B) {
+	benchmarkSolve(b, Solver{}.Part1)
+}
+
+func BenchmarkPart2(b *testing.B) {
+	benchmarkSolve(b, Solver{}.Part2)
+}
+
+func benchmarkSolve(b *testing.B, fn func([]byte) (string, error)) {
 	input := bytes.Repeat([]byte("roygbvvbgyorobbvb"), 100)
-	solver := Solver{}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		if _, err := solver.Part1(input); err != nil {
+		if _, err := fn(input); err != nil {
 			b.Fatal(err)
 		}
 	}

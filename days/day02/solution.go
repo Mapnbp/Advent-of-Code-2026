@@ -1,7 +1,6 @@
 package day02
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 
@@ -53,7 +52,43 @@ func (Solver) Part1(input []byte) (string, error) {
 	return strconv.FormatInt(total, 10), nil
 }
 
-// Part2 is a placeholder until Day 2 Part 2 is unlocked.
+// Part2 rearranges the program greedily to maximize distance at every step.
 func (Solver) Part2(input []byte) (string, error) {
-	return "", errors.New("part 2 not implemented yet")
+	var counts [6]int
+	for i, b := range input {
+		if b <= ' ' {
+			continue
+		}
+		c := colorIndex[b]
+		if c < 0 {
+			return "", fmt.Errorf("invalid waypoint color %q at byte %d", b, i)
+		}
+		counts[c]++
+	}
+
+	pos := 0
+	var total int64
+	for {
+		if counts[pos] > 0 {
+			total += int64(counts[pos]) * 6
+			counts[pos] = 0
+		}
+
+		moved := false
+		for d := 5; d >= 1; d-- {
+			next := (pos + d) % 6
+			if counts[next] > 0 {
+				total += int64(d)
+				counts[next]--
+				pos = next
+				moved = true
+				break
+			}
+		}
+		if !moved {
+			break
+		}
+	}
+
+	return strconv.FormatInt(total, 10), nil
 }
