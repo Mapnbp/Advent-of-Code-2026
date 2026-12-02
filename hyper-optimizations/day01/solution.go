@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-const smallIDLimit = 4096
+const smallIDLimit = 1024
 
 type idFreq struct {
 	id, freq int

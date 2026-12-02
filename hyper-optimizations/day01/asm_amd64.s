@@ -1,10 +1,9 @@
 #include "textflag.h"
 
-// func parseAndCountAsm(buf *byte, n int, counts *[4096]int, unique *int, maxID *int) int
+// func parseAndCountAsm(buf *byte, n int, counts *[1024]int, unique *int, maxID *int) int
 //
-// Scans ASCII whitespace-separated non-negative integers in [0, 4096) directly
-// into counts without bounds checks. Returns -1 when the full buffer is
-// consumed, or the byte offset of the token where Go fallback is needed.
+// Unrolls 1-3 digit parsing (guaranteed < 1024) without bounds checks.
+// Falls back to Go at the token offset if any token is negative, invalid, or >= 1024.
 TEXT ·parseAndCountAsm(SB), NOSPLIT, $0-48
 	MOVQ buf+0(FP), SI
 	MOVQ n+8(FP), CX
@@ -18,13 +17,13 @@ TEXT ·parseAndCountAsm(SB), NOSPLIT, $0-48
 	MOVQ (AX), R10
 
 skip_ws:
-	CMPQ SI, R8
-	JAE  done_ok
+	CMPQ    SI, R8
+	JAE     done_ok
 	MOVBLZX (SI), AX
-	CMPB AL, $32
-	JA   parse_num
-	INCQ SI
-	JMP  skip_ws
+	CMPB    AL, $32
+	JA      parse_num
+	INCQ    SI
+	JMP     skip_ws
 
 parse_num:
 	MOVQ SI, BX
@@ -33,22 +32,48 @@ parse_num:
 	JA   bail_out
 	MOVQ AX, DX
 	INCQ SI
-
-digit_loop:
 	CMPQ SI, R8
 	JAE  store_val
+
+	// Digit 2 (max 99 < 1024)
 	MOVBLZX (SI), AX
-	CMPB AL, $32
-	JBE  store_val
-	SUBB $'0', AL
-	CMPB AL, $9
-	JA   bail_out
-	LEAQ (DX)(DX*4), DX
-	LEAQ (AX)(DX*2), DX
-	CMPQ DX, $4096
-	JAE  bail_out
-	INCQ SI
-	JMP  digit_loop
+	CMPB    AL, $32
+	JBE     store_val
+	SUBB    $'0', AL
+	CMPB    AL, $9
+	JA      bail_out
+	LEAQ    (DX)(DX*4), DX
+	LEAQ    (AX)(DX*2), DX
+	INCQ    SI
+	CMPQ    SI, R8
+	JAE     store_val
+
+	// Digit 3 (max 999 < 1024)
+	MOVBLZX (SI), AX
+	CMPB    AL, $32
+	JBE     store_val
+	SUBB    $'0', AL
+	CMPB    AL, $9
+	JA      bail_out
+	LEAQ    (DX)(DX*4), DX
+	LEAQ    (AX)(DX*2), DX
+	INCQ    SI
+
+digit_loop:
+	CMPQ    SI, R8
+	JAE     store_val
+	MOVBLZX (SI), AX
+	CMPB    AL, $32
+	JBE     store_val
+	SUBB    $'0', AL
+	CMPB    AL, $9
+	JA      bail_out
+	LEAQ    (DX)(DX*4), DX
+	LEAQ    (AX)(DX*2), DX
+	CMPQ    DX, $1024
+	JAE     bail_out
+	INCQ    SI
+	JMP     digit_loop
 
 store_val:
 	MOVQ  (DI)(DX*8), CX
