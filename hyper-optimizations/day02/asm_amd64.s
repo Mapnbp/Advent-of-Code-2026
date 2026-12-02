@@ -2,84 +2,110 @@
 
 // func part1Asm(buf *byte, n int, table *int8) (int64, int)
 //
-// Processes 4 bytes per iteration with 32-bit loads and branchless CMOVLE
-// distance calculation. Returns (total, -1) on success or (0, offset) if a
-// whitespace or invalid byte is encountered.
+// Breaks the loop-carried dependency of Part 1 by noting that step i depends
+// only on (buf[i-1], buf[i]). Processes 32 transitions in parallel using AVX2
+// (VPSRLW + VPAND + VPSHUFB + VPCMPEQB validation + branchless VPSUBB/VPADDB +
+// VPSADBW horizontal sum). Falls back to scalar tail for < 32 remaining bytes.
 TEXT ·part1Asm(SB), NOSPLIT, $0-40
 	MOVQ buf+0(FP), SI
 	MOVQ n+8(FP), CX
 	MOVQ table+16(FP), DI
 	MOVQ SI, R11
 	LEAQ (SI)(CX*1), R8
-	XORQ R9, R9  // pos = 0 ('r')
+	XORQ R9, R9   // pos = 0 ('r')
 	XORQ R10, R10 // total = 0
 
-	CMPQ CX, $4
+	TESTQ CX, CX
+	JZ    p1_done
+
+	// Handle byte 0 so -1(SI) is always valid for the AVX2 loop.
+	MOVBLZX (SI), AX
+	MOVBQSX (DI)(AX*1), AX
+	TESTQ   AX, AX
+	JS      p1_bail
+	MOVQ    AX, CX
+	TESTQ   CX, CX
+	LEAQ    6(CX), DX
+	CMOVQLE DX, CX
+	ADDQ    CX, R10
+	MOVQ    AX, R9
+	INCQ    SI
+
+	// Need at least 32 bytes remaining for AVX2.
+	MOVQ R8, AX
+	SUBQ SI, AX
+	CMPQ AX, $32
 	JB   p1_scalar
-	LEAQ -4(R8), R12
 
-p1_loop4:
+	LEAQ -32(R8), R12
+
+	// Constants for (b >> 2) & 7 -> color index and expected ASCII validation.
+	// idx 0:'b'(4), 1:'g'(3), 2:inv(0), 3:'o'(1), 4:'r'(0), 5:'v'(5), 6:'y'(2), 7:inv(0)
+	MOVQ         $0x0002050001000304, AX
+	MOVQ         AX, X0
+	VPBROADCASTQ X0, Y0 // Y0 = color index LUT
+
+	MOVQ         $0x007976726f006762, AX
+	MOVQ         AX, X1
+	VPBROADCASTQ X1, Y1 // Y1 = expected ASCII LUT
+
+	MOVL         $0x07070707, AX
+	MOVD         AX, X2
+	VPBROADCASTB X2, Y2 // Y2 = mask 0x07
+
+	MOVL         $0x06060606, AX
+	MOVD         AX, X3
+	VPBROADCASTB X3, Y3 // Y3 = constant 6
+
+	VPXOR Y4, Y4, Y4 // Y4 = 0
+	VPXOR Y5, Y5, Y5 // Y5 = uint64 total accumulator
+
+p1_avx:
 	CMPQ SI, R12
-	JA   p1_scalar
-	MOVL (SI), BX
+	JA   p1_avx_end
 
-	// Byte 0
-	MOVBLZX BX, AX
-	MOVBQSX (DI)(AX*1), AX
-	TESTQ   AX, AX
-	JS      p1_bail0
-	MOVQ    AX, CX
-	SUBQ    R9, CX
-	LEAQ    6(CX), DX
-	TESTQ   CX, CX
-	CMOVQLE DX, CX
-	ADDQ    CX, R10
-	MOVQ    AX, R9
+	VMOVDQU (SI), Y6    // curr bytes
+	VMOVDQU -1(SI), Y7  // prev bytes
 
-	// Byte 1
-	SHRL    $8, BX
-	MOVBLZX BX, AX
-	MOVBQSX (DI)(AX*1), AX
-	TESTQ   AX, AX
-	JS      p1_bail1
-	MOVQ    AX, CX
-	SUBQ    R9, CX
-	LEAQ    6(CX), DX
-	TESTQ   CX, CX
-	CMOVQLE DX, CX
-	ADDQ    CX, R10
-	MOVQ    AX, R9
+	// Map curr bytes to (b>>2)&7, validate against Y1, and lookup color 0..5.
+	VPSRLW    $2, Y6, Y8
+	VPAND     Y2, Y8, Y8
+	VPSHUFB   Y8, Y1, Y9
+	VPCMPEQB  Y6, Y9, Y9
+	VPMOVMSKB Y9, AX
+	CMPL      AX, $-1
+	JNE       p1_avx_bail
+	VPSHUFB   Y8, Y0, Y8 // Y8 = curr color 0..5
 
-	// Byte 2
-	SHRL    $8, BX
-	MOVBLZX BX, AX
-	MOVBQSX (DI)(AX*1), AX
-	TESTQ   AX, AX
-	JS      p1_bail2
-	MOVQ    AX, CX
-	SUBQ    R9, CX
-	LEAQ    6(CX), DX
-	TESTQ   CX, CX
-	CMOVQLE DX, CX
-	ADDQ    CX, R10
-	MOVQ    AX, R9
+	// Map prev bytes to color 0..5 (already validated except possibly at bail).
+	VPSRLW  $2, Y7, Y10
+	VPAND   Y2, Y10, Y10
+	VPSHUFB Y10, Y0, Y10 // Y10 = prev color 0..5
 
-	// Byte 3
-	SHRL    $8, BX
-	MOVBLZX BX, AX
-	MOVBQSX (DI)(AX*1), AX
-	TESTQ   AX, AX
-	JS      p1_bail3
-	MOVQ    AX, CX
-	SUBQ    R9, CX
-	LEAQ    6(CX), DX
-	TESTQ   CX, CX
-	CMOVQLE DX, CX
-	ADDQ    CX, R10
-	MOVQ    AX, R9
+	// step = curr - prev; if step <= 0 { step += 6 }
+	VPSUBB   Y10, Y8, Y11    // Y11 = curr - prev (-5..5)
+	VPCMPGTB Y4, Y11, Y12    // Y12 = 0xFF where step > 0
+	VPANDN   Y3, Y12, Y12    // Y12 = 6 where step <= 0
+	VPADDB   Y12, Y11, Y11   // Y11 = 1..6
 
-	ADDQ $4, SI
-	JMP  p1_loop4
+	VPSADBW Y4, Y11, Y11
+	VPADDQ  Y11, Y5, Y5
+
+	ADDQ $32, SI
+	JMP  p1_avx
+
+p1_avx_end:
+	// Reduce Y5 into R10 and sync pos = colorIndex[*(SI-1)].
+	VEXTRACTI128 $1, Y5, X6
+	VPADDQ       X5, X6, X6
+	VPSRLDQ      $8, X6, X5
+	VPADDQ       X5, X6, X6
+	MOVQ         X6, AX
+	ADDQ         AX, R10
+	VZEROUPPER
+
+	MOVBLZX -1(SI), AX
+	MOVBQSX (DI)(AX*1), R9
 
 p1_scalar:
 	CMPQ    SI, R8
@@ -87,11 +113,10 @@ p1_scalar:
 	MOVBLZX (SI), AX
 	MOVBQSX (DI)(AX*1), AX
 	TESTQ   AX, AX
-	JS      p1_bail0
+	JS      p1_bail
 	MOVQ    AX, CX
 	SUBQ    R9, CX
 	LEAQ    6(CX), DX
-	TESTQ   CX, CX
 	CMOVQLE DX, CX
 	ADDQ    CX, R10
 	MOVQ    AX, R9
@@ -103,13 +128,10 @@ p1_done:
 	MOVQ $-1, ret1+32(FP)
 	RET
 
-p1_bail3:
-	ADDQ $1, SI
-p1_bail2:
-	ADDQ $1, SI
-p1_bail1:
-	ADDQ $1, SI
-p1_bail0:
+p1_avx_bail:
+	VZEROUPPER
+
+p1_bail:
 	SUBQ R11, SI
 	MOVQ $0, ret+24(FP)
 	MOVQ SI, ret1+32(FP)

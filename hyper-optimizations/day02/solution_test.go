@@ -20,6 +20,8 @@ func TestHyperDay02(t *testing.T) {
 		{name: "part 1 vvvvvv", input: []byte("vvvvvv"), want: 35},
 		{name: "part 1 trailing newline", input: []byte("obbvb\r\n"), want: 16},
 		{name: "part 1 mid whitespace fallback", input: []byte("ob bvb"), want: 16},
+		{name: "part 1 avx2 multi-block", input: longProgram, want: 5404},
+		{name: "part 1 avx2 invalid byte", input: append(bytes.Clone(longProgram), 'x'), wantErr: true},
 		{name: "part 1 invalid instruction", input: []byte("obx"), wantErr: true},
 		{name: "part 2 rybryb", part2: true, input: []byte("rybryb"), want: 32},
 		{name: "part 2 vrvbvg", part2: true, input: []byte("vrvbvg"), want: 33},
