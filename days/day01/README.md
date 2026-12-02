@@ -8,10 +8,10 @@ For Part 1, we need to find the three most common container IDs in the list and 
 
 ## Approach and Complexity
 
-1. **Zero-allocation byte scanning**: `countIDFrequencies` scans the raw `[]byte` input in a single pass, skipping whitespace and parsing signed integers directly without converting the input to a `string` or allocating a slice of tokens.
-2. **Linear top-k selection**: `topKFrequentIDs` maintains a small ordered slice of size `k = 3` while iterating through the frequency map once. This avoids sorting all `U` unique IDs (`O(U log U)`) and breaks frequency ties deterministically by larger ID.
+1. **Zero-allocation byte scanning**: `countIDs` scans the raw `[]byte` input in a single pass, skipping ASCII whitespace and parsing signed integers directly without converting the input to a `string` or allocating a slice of tokens.
+2. **Stack-allocated top-3 selection**: `Part1` maintains a fixed `[3]struct{ id, freq int }` array on the stack while iterating through the frequency map once. This avoids sorting all `U` unique IDs (`O(U log U)`), avoids heap allocations, and breaks frequency ties deterministically by larger ID.
 
-- **Time Complexity**: `O(N)` where `N` is the number of IDs in the input (since `k = 3` is constant).
+- **Time Complexity**: `O(N)` where `N` is the number of IDs in the input.
 - **Space Complexity**: `O(U)` where `U` is the number of distinct IDs.
 
 ## Benchmarks
@@ -19,7 +19,7 @@ For Part 1, we need to find the three most common container IDs in the list and 
 Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) with ~10,500 IDs:
 
 ```text
-BenchmarkPart1-8   4825   240980 ns/op   2474 B/op   7 allocs/op
+BenchmarkPart1-8   6441   195855 ns/op   2400 B/op   5 allocs/op
 ```
 
 ## Running

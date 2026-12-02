@@ -15,22 +15,29 @@ func init() {
 // Solver implements the Advent of Code 2026 Day 1 solution.
 type Solver struct{}
 
-type idFreq struct {
-	id   int
-	freq int
-}
-
 // Part1 finds the three most common container IDs and returns their product.
 func (Solver) Part1(input []byte) (string, error) {
-	counts, err := countIDFrequencies(input)
+	counts, err := countIDs(input)
 	if err != nil {
 		return "", err
 	}
-	topIDs, err := topKFrequentIDs(counts, 3)
-	if err != nil {
-		return "", err
+	if len(counts) < 3 {
+		return "", fmt.Errorf("need at least 3 unique IDs, got %d", len(counts))
 	}
-	return strconv.FormatInt(productOf(topIDs), 10), nil
+
+	var top [3]struct{ id, freq int }
+	for id, freq := range counts {
+		for j := range 3 {
+			if freq > top[j].freq || (freq == top[j].freq && id > top[j].id) {
+				copy(top[j+1:], top[j:])
+				top[j].id, top[j].freq = id, freq
+				break
+			}
+		}
+	}
+
+	prod := int64(top[0].id) * int64(top[1].id) * int64(top[2].id)
+	return strconv.FormatInt(prod, 10), nil
 }
 
 // Part2 is a placeholder until Day 1 Part 2 is unlocked.
@@ -38,35 +45,28 @@ func (Solver) Part2(input []byte) (string, error) {
 	return "", errors.New("part 2 not implemented yet")
 }
 
-// countIDFrequencies scans whitespace-separated integer IDs directly from input
-// without allocating intermediate strings or slices.
-func countIDFrequencies(input []byte) (map[int]int, error) {
+func countIDs(b []byte) (map[int]int, error) {
 	counts := make(map[int]int, 64)
-	i := 0
-	n := len(input)
-
-	for i < n {
-		for i < n && isWhitespace(input[i]) {
+	for i := 0; i < len(b); {
+		for i < len(b) && b[i] <= ' ' {
 			i++
 		}
-		if i >= n {
+		if i == len(b) {
 			break
 		}
 
 		neg := false
-		if input[i] == '-' {
-			neg = true
-			i++
-		} else if input[i] == '+' {
+		if b[i] == '-' || b[i] == '+' {
+			neg = b[i] == '-'
 			i++
 		}
-		if i >= n || input[i] < '0' || input[i] > '9' {
-			return nil, fmt.Errorf("invalid integer token at byte offset %d", i)
+		if i == len(b) || b[i] < '0' || b[i] > '9' {
+			return nil, fmt.Errorf("invalid integer at byte %d", i)
 		}
 
 		val := 0
-		for i < n && !isWhitespace(input[i]) {
-			c := input[i]
+		for i < len(b) && b[i] > ' ' {
+			c := b[i]
 			if c < '0' || c > '9' {
 				return nil, fmt.Errorf("unexpected byte %q at offset %d", c, i)
 			}
@@ -78,59 +78,5 @@ func countIDFrequencies(input []byte) (map[int]int, error) {
 		}
 		counts[val]++
 	}
-
 	return counts, nil
-}
-
-// topKFrequentIDs selects the k most frequent IDs in O(U * k) time without
-// sorting the full set of unique IDs. Ties are broken by larger ID for determinism.
-func topKFrequentIDs(counts map[int]int, k int) ([]int, error) {
-	if k <= 0 {
-		return nil, fmt.Errorf("k must be positive, got %d", k)
-	}
-	if len(counts) < k {
-		return nil, fmt.Errorf("need at least %d unique IDs, got %d", k, len(counts))
-	}
-
-	top := make([]idFreq, 0, k)
-	for id, freq := range counts {
-		candidate := idFreq{id: id, freq: freq}
-		pos := len(top)
-		for pos > 0 && higherRank(candidate, top[pos-1]) {
-			pos--
-		}
-		if pos == k {
-			continue
-		}
-		if len(top) < k {
-			top = append(top, idFreq{})
-		}
-		copy(top[pos+1:], top[pos:])
-		top[pos] = candidate
-	}
-
-	ids := make([]int, k)
-	for i, item := range top {
-		ids[i] = item.id
-	}
-	return ids, nil
-}
-
-func higherRank(a, b idFreq) bool {
-	if a.freq != b.freq {
-		return a.freq > b.freq
-	}
-	return a.id > b.id
-}
-
-func productOf(ids []int) int64 {
-	var prod int64 = 1
-	for _, id := range ids {
-		prod *= int64(id)
-	}
-	return prod
-}
-
-func isWhitespace(b byte) bool {
-	return b == ' ' || b == '\t' || b == '\n' || b == '\r'
 }
