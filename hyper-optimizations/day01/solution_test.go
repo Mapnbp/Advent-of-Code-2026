@@ -84,7 +84,26 @@ func BenchmarkHyperPart2(b *testing.B) {
 	benchmarkSolve(b, Part2)
 }
 
+func BenchmarkHyperPart1Int64(b *testing.B) {
+	benchmarkSolveInt64(b, Part1Int64)
+}
+
+func BenchmarkHyperPart2Int64(b *testing.B) {
+	benchmarkSolveInt64(b, Part2Int64)
+}
+
 func benchmarkSolve(b *testing.B, fn func([]byte) (string, error)) {
+	input := bytes.Repeat([]byte(exampleInput+"\n"), 500)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		if _, err := fn(input); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func benchmarkSolveInt64(b *testing.B, fn func([]byte) (int64, error)) {
 	input := bytes.Repeat([]byte(exampleInput+"\n"), 500)
 	b.ReportAllocs()
 	b.ResetTimer()

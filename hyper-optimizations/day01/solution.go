@@ -14,15 +14,33 @@ type idFreq struct {
 
 // Part1 returns the product of the three most common container IDs.
 func Part1(input []byte) (string, error) {
-	return solve(input, true)
+	prod, err := solve(input, true)
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(prod, 10), nil
 }
 
 // Part2 returns the product of the three least common container IDs.
 func Part2(input []byte) (string, error) {
+	prod, err := solve(input, false)
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(prod, 10), nil
+}
+
+// Part1Int64 returns the Part 1 product with zero heap allocations on the fast path.
+func Part1Int64(input []byte) (int64, error) {
+	return solve(input, true)
+}
+
+// Part2Int64 returns the Part 2 product with zero heap allocations on the fast path.
+func Part2Int64(input []byte) (int64, error) {
 	return solve(input, false)
 }
 
-func solve(input []byte, mostCommon bool) (string, error) {
+func solve(input []byte, mostCommon bool) (int64, error) {
 	var small [smallIDLimit]int
 	var counts map[int]int
 	maxSmallID := -1
@@ -41,7 +59,7 @@ func solve(input []byte, mostCommon bool) (string, error) {
 				}
 				val, next, err := parseIntToken(input, i)
 				if err != nil {
-					return "", err
+					return 0, err
 				}
 				i = next
 				if counts[val] == 0 {
@@ -53,7 +71,7 @@ func solve(input []byte, mostCommon bool) (string, error) {
 	}
 
 	if unique < 3 {
-		return "", fmt.Errorf("need at least 3 unique IDs, got %d", unique)
+		return 0, fmt.Errorf("need at least 3 unique IDs, got %d", unique)
 	}
 
 	var top [3]idFreq
@@ -73,8 +91,7 @@ func solve(input []byte, mostCommon bool) (string, error) {
 		}
 	}
 
-	prod := int64(top[0].id) * int64(top[1].id) * int64(top[2].id)
-	return strconv.FormatInt(prod, 10), nil
+	return int64(top[0].id) * int64(top[1].id) * int64(top[2].id), nil
 }
 
 func parseIntToken(b []byte, i int) (int, int, error) {
