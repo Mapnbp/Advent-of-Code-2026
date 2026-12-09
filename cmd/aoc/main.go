@@ -10,6 +10,7 @@ import (
 
 	_ "github.com/Mapnbp/Advent-of-Code-2026/days/day01"
 	_ "github.com/Mapnbp/Advent-of-Code-2026/days/day02"
+	_ "github.com/Mapnbp/Advent-of-Code-2026/days/day03"
 )
 
 func main() {
