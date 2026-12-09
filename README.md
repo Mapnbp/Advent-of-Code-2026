@@ -33,7 +33,7 @@ go run ./cmd/aoc -all
 | --- | --- | --- | --- | --- | --- | --- |
 | [01](days/day01/) | Dusty Shed | Done | Done | O(N) time, O(U) space | ~0.077 ms (Go) / ~0.035 ms (asm, 0 allocs) | [Day 1](days/day01/README.md) / [Hyper](hyper-optimizations/day01/README.md) |
 | [02](days/day02/) | Fulminating Farmland | Done | Done | O(N) time, O(1) space | ~0.004 ms (Go) / ~0.00017 ms (AVX2, 0 allocs) | [Day 2](days/day02/README.md) / [Hyper](hyper-optimizations/day02/README.md) |
-| [03](days/day03/) | Foggy Forest | Done | Done | O(R*C + T*sqrt(T)) / O(T^2/P) | ~0.046 ms P1 / ~1.04 ms P2 | [Day 3](days/day03/README.md) |
+| [03](days/day03/) | Foggy Forest | Done | Done | O(R*C + T*sqrt(T)) / O(T^2/P) | ~0.039 ms P1 / ~0.93 ms P2 (Go), ~0.019 ms P1 / ~0.78 ms P2 (AVX2) | [Day 3](days/day03/README.md) / [Hyper](hyper-optimizations/day03/README.md) |
 
 ### Day 1 Optimization Notes
 
