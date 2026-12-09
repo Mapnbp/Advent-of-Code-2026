@@ -6,18 +6,18 @@ The Christmas train stops in a misty forest where the elves need to determine wh
 
 ## Approach and Complexity
 
-1. **Zero-copy grid indexing**: `gridMetrics` validates uniform row width and computes `(width, height, stride)` directly on the raw `[]byte` input without allocating a 2D slice.
-2. **Sparse row-pair scan with early break**: For each row `r`, a single reusable slice `rowCols` collects the column indices of `'#'`. For each sorted pair `(c1, c2)` on row `r`, `side = c2 - c1`. If `r + side >= height`, the inner loop breaks immediately because subsequent `c2` values are even further right. Otherwise it checks `input[(r+side)*stride+c1] == '#'` and `input[(r+side)*stride+c2] == '#'`.
+1. **Zero-copy grid metrics**: `gridMetrics` validates uniform row width and computes `(width, height, stride)` directly on `[]byte` without allocating a 2D slice.
+2. **64-bit word-packed bitset + hardware `POPCNT`**: Each row is packed into `ceil(width / 64)` `uint64` words. For every pair of rows `(r1, r1 + side)`, `c1 = row1[w] & row2[w]` finds all columns with trees in both rows across 64 columns at once. Shifting `row1 & row2` right by `side` bits and intersecting with `c1` via `bits.OnesCount64` counts all squares of side `side` between those two rows in parallel, skipping words where `c1 == 0`.
 
-- **Time Complexity**: `O(R * C + sum_r(k_r^2))` where `k_r` is the number of trees in row `r` (far faster than `O(R * C * min(R, C))` on sparse grids).
-- **Space Complexity**: `O(C)` for the single reusable `rowCols` buffer.
+- **Time Complexity**: `O(R * C + R * min(R, C) * (C / 64))` worst-case (a 64x reduction over `O(R * C * min(R, C))` on dense grids).
+- **Space Complexity**: `O(R * (C / 64))` (`~3.4 KB` for a `140x140` grid).
 
 ## Benchmarks
 
-Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) on a `140x140` sparse grid (~10% trees):
+Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) on a `140x140` grid:
 
 ```text
-BenchmarkPart1-8   26702   98145 ns/op   1156 B/op   2 allocs/op
+BenchmarkPart1-8   9992   135801 ns/op   3460 B/op   2 allocs/op
 ```
 
 ## Running
