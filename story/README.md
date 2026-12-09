@@ -19,4 +19,7 @@ The train reaches its first stop: a large farm that harvests thunder from passin
 ### Day 3: Foggy Forest
 The train stops in a misty forest where the elves are collecting high-quality petrichor. To tell whether the forest is natural or an artificial plantation, we first scan a map of tree positions for grid-aligned squares formed by four trees at their corners, and then extend the search to detect squares at any rotation.
 
+### Day 4: Perilous Pier
+The train rolls to a stop at the top-secret North Pole container port in search of a shipment of parabolas. Storm damage has made the six-color shipping-container barcodes partially illegible (`?`), and the barcode printer charges per repeating instruction. First, we find the shortest repeating instruction sequence for each damaged barcode line; then, after learning the newlines were accidental, we strip all whitespace to compute the shortest instruction sequence for the entire concatenated giant barcode.
+
 For the day-by-day progression, see the [Timeline](timeline.md).
