@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"runtime"
 	"strconv"
+	"sync"
 
 	"github.com/Mapnbp/Advent-of-Code-2026/pkg/aoc"
 )
@@ -28,19 +30,7 @@ func (Solver) Part1(input []byte) (string, error) {
 		return "0", nil
 	}
 
-	rowOffsets := make([]int, height+1)
-	treeCols := make([]int, 0, (width*height)/8)
-
-	for r := range height {
-		rowStart := r * stride
-		for c := range width {
-			if input[rowStart+c] == '#' {
-				treeCols = append(treeCols, c)
-			}
-		}
-		rowOffsets[r+1] = len(treeCols)
-	}
-
+	treeCols, rowOffsets := collectTrees(input, width, height, stride)
 	totalTrees := len(treeCols)
 	if totalTrees < 4 {
 		return "0", nil
@@ -63,6 +53,95 @@ func (Solver) Part1(input []byte) (string, error) {
 	}
 
 	return strconv.FormatInt(total, 10), nil
+}
+
+// Part2 counts grid-aligned and rotated squares whose four corners are trees ('#').
+// Uses canonical directed edges (dr >= 0, dc > 0) over a flat tree list with
+// strided multi-core execution for large inputs.
+func (Solver) Part2(input []byte) (string, error) {
+	width, height, stride, err := gridMetrics(input)
+	if err != nil {
+		return "", err
+	}
+	if width < 2 || height < 2 {
+		return "0", nil
+	}
+
+	type point struct{ r, c int }
+	trees := make([]point, 0, (width*height)/8)
+	for r := range height {
+		rowStart := r * stride
+		for c := range width {
+			if input[rowStart+c] == '#' {
+				trees = append(trees, point{r: r, c: c})
+			}
+		}
+	}
+
+	n := len(trees)
+	if n < 4 {
+		return "0", nil
+	}
+
+	countRange := func(start, step int) int64 {
+		var sub int64
+		for i := start; i < n; i += step {
+			r1, c1 := trees[i].r, trees[i].c
+			maxR2 := min(height-1, r1+c1)
+			for j := i + 1; j < n; j++ {
+				r2, c2 := trees[j].r, trees[j].c
+				if r2 > maxR2 {
+					break
+				}
+				dc := c2 - c1
+				if dc <= 0 || r2+dc >= height {
+					continue
+				}
+				dr := r2 - r1
+				if input[(r1+dc)*stride+(c1-dr)] == '#' && input[(r2+dc)*stride+(c2-dr)] == '#' {
+					sub++
+				}
+			}
+		}
+		return sub
+	}
+
+	workers := runtime.GOMAXPROCS(0)
+	if n < 512 || workers <= 1 {
+		return strconv.FormatInt(countRange(0, 1), 10), nil
+	}
+
+	var wg sync.WaitGroup
+	partials := make([]int64, workers)
+	wg.Add(workers)
+	for w := range workers {
+		go func(id int) {
+			partials[id] = countRange(id, workers)
+			wg.Done()
+		}(w)
+	}
+	wg.Wait()
+
+	var total int64
+	for _, p := range partials {
+		total += p
+	}
+	return strconv.FormatInt(total, 10), nil
+}
+
+func collectTrees(input []byte, width, height, stride int) (treeCols, rowOffsets []int) {
+	rowOffsets = make([]int, height+1)
+	treeCols = make([]int, 0, (width*height)/8)
+	for r := range height {
+		rowStart := r * stride
+		for c := range width {
+			if input[rowStart+c] == '#' {
+				treeCols = append(treeCols, c)
+			}
+		}
+		rowOffsets[r+1] = len(treeCols)
+	}
+	return treeCols, rowOffsets
 }
 
 func countLightRow(input []byte, r1 int, row1 []int, height, stride int) int64 {
@@ -104,52 +183,6 @@ func countHeavyRow(input []byte, r1 int, treeCols, rowOffsets []int, width, heig
 		}
 	}
 	return count
-}
-
-// Part2 counts grid-aligned and rotated squares whose four corners are trees ('#').
-// Every square has a unique directed edge (dr >= 0, dc > 0) from A=(r1,c1) to B=(r2,c2).
-func (Solver) Part2(input []byte) (string, error) {
-	width, height, stride, err := gridMetrics(input)
-	if err != nil {
-		return "", err
-	}
-	if width < 2 || height < 2 {
-		return "0", nil
-	}
-
-	type point struct{ r, c int }
-	trees := make([]point, 0, (width*height)/8)
-	for r := range height {
-		rowStart := r * stride
-		for c := range width {
-			if input[rowStart+c] == '#' {
-				trees = append(trees, point{r: r, c: c})
-			}
-		}
-	}
-
-	n := len(trees)
-	var total int64
-	for i := range n {
-		r1, c1 := trees[i].r, trees[i].c
-		maxR2 := min(height-1, r1+c1)
-		for j := i + 1; j < n; j++ {
-			r2, c2 := trees[j].r, trees[j].c
-			if r2 > maxR2 {
-				break
-			}
-			dc := c2 - c1
-			if dc <= 0 || r2+dc >= height {
-				continue
-			}
-			dr := r2 - r1
-			if input[(r1+dc)*stride+(c1-dr)] == '#' && input[(r2+dc)*stride+(c2-dr)] == '#' {
-				total++
-			}
-		}
-	}
-
-	return strconv.FormatInt(total, 10), nil
 }
 
 func gridMetrics(input []byte) (width, height, stride int, err error) {
