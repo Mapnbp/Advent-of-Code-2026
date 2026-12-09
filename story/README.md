@@ -16,4 +16,7 @@ In a dusty, cobweb-filled shed on the edge of the North Pole complex, the elves 
 ### Day 2: Fulminating Farmland
 The train reaches its first stop: a large farm that harvests thunder from passing storms while tending crops. Stepping away from the noisy crates being loaded, we meet elves working on a farming robot that follows a repeating six-color waypoint sequence (`roygbv`). Starting from a red waypoint, we first measure the distance of its original program, and then help the elves rearrange the existing instructions to maximize distance at every step despite their broken keyboard.
 
+### Day 3: Foggy Forest
+The train stops in a misty forest where the elves are collecting high-quality petrichor. To tell whether the forest is natural or an artificial plantation, we scan a map of tree positions for grid-aligned squares formed by four trees at their corners.
+
 For the day-by-day progression, see the [Timeline](timeline.md).
