@@ -38,6 +38,11 @@ func TestDay03(t *testing.T) {
 			want:  "30",
 		},
 		{
+			name:  "heavy-light mixed grid 10x10",
+			input: "##########\n#........#\n#........#\n#........#\n#........#\n#........#\n#........#\n#........#\n#........#\n##########\n",
+			want:  "1",
+		},
+		{
 			name:  "windows line endings",
 			input: "#.#.#\r\n.....\r\n#.#.#\r\n.....\r\n#.#.#\r\n",
 			want:  "5",

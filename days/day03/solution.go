@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"math/bits"
+	"math"
 	"strconv"
 
 	"github.com/Mapnbp/Advent-of-Code-2026/pkg/aoc"
@@ -18,7 +18,7 @@ func init() {
 type Solver struct{}
 
 // Part1 counts grid-aligned squares whose four corners are trees ('#')
-// using 64-bit word-packed bitsets and hardware POPCNT.
+// using a heavy-light row decomposition in O(R*C + T*sqrt(T)) time.
 func (Solver) Part1(input []byte) (string, error) {
 	width, height, stride, err := gridMetrics(input)
 	if err != nil {
@@ -28,48 +28,82 @@ func (Solver) Part1(input []byte) (string, error) {
 		return "0", nil
 	}
 
-	wordsPerRow := (width + 63) / 64
-	rows := make([]uint64, height*wordsPerRow)
+	rowOffsets := make([]int, height+1)
+	treeCols := make([]int, 0, (width*height)/8)
 
 	for r := range height {
 		rowStart := r * stride
-		base := r * wordsPerRow
 		for c := range width {
 			if input[rowStart+c] == '#' {
-				rows[base+c/64] |= 1 << (uint(c) & 63)
+				treeCols = append(treeCols, c)
 			}
 		}
+		rowOffsets[r+1] = len(treeCols)
 	}
 
+	totalTrees := len(treeCols)
+	if totalTrees < 4 {
+		return "0", nil
+	}
+
+	threshold := max(int(math.Sqrt(float64(totalTrees))), 8)
 	var total int64
+
 	for r1 := range height - 1 {
-		row1 := rows[r1*wordsPerRow : (r1+1)*wordsPerRow]
-		maxSide := min(height-1-r1, width-1)
+		row1 := treeCols[rowOffsets[r1]:rowOffsets[r1+1]]
+		if len(row1) < 2 {
+			continue
+		}
 
-		for side := 1; side <= maxSide; side++ {
-			r2 := r1 + side
-			row2 := rows[r2*wordsPerRow : (r2+1)*wordsPerRow]
-			wordShift := side >> 6
-			bitShift := uint(side) & 63
-			limit := wordsPerRow - wordShift
-
-			for w := range limit {
-				c1 := row1[w] & row2[w]
-				if c1 == 0 {
-					continue
-				}
-				lo := row1[w+wordShift] & row2[w+wordShift]
-				shifted := lo >> bitShift
-				if bitShift != 0 && w+wordShift+1 < wordsPerRow {
-					hi := row1[w+wordShift+1] & row2[w+wordShift+1]
-					shifted |= hi << (64 - bitShift)
-				}
-				total += int64(bits.OnesCount64(c1 & shifted))
-			}
+		if len(row1) <= threshold {
+			total += countLightRow(input, r1, row1, height, stride)
+		} else {
+			total += countHeavyRow(input, r1, treeCols, rowOffsets, width, height, stride)
 		}
 	}
 
 	return strconv.FormatInt(total, 10), nil
+}
+
+func countLightRow(input []byte, r1 int, row1 []int, height, stride int) int64 {
+	var count int64
+	for i := range len(row1) {
+		c1 := row1[i]
+		for j := i + 1; j < len(row1); j++ {
+			c2 := row1[j]
+			side := c2 - c1
+			if r1+side >= height {
+				break
+			}
+			bottom := (r1 + side) * stride
+			if input[bottom+c1] == '#' && input[bottom+c2] == '#' {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func countHeavyRow(input []byte, r1 int, treeCols, rowOffsets []int, width, height, stride int) int64 {
+	var count int64
+	top := r1 * stride
+	maxR2 := min(height, r1+width)
+
+	for r2 := r1 + 1; r2 < maxR2; r2++ {
+		side := r2 - r1
+		row2 := treeCols[rowOffsets[r2]:rowOffsets[r2+1]]
+		bottom := r2 * stride
+		for _, c1 := range row2 {
+			c2 := c1 + side
+			if c2 >= width {
+				break
+			}
+			if input[top+c1] == '#' && input[top+c2] == '#' && input[bottom+c2] == '#' {
+				count++
+			}
+		}
+	}
+	return count
 }
 
 // Part2 is a placeholder until Day 3 Part 2 is unlocked.
