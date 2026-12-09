@@ -106,9 +106,50 @@ func countHeavyRow(input []byte, r1 int, treeCols, rowOffsets []int, width, heig
 	return count
 }
 
-// Part2 is a placeholder until Day 3 Part 2 is unlocked.
+// Part2 counts grid-aligned and rotated squares whose four corners are trees ('#').
+// Every square has a unique directed edge (dr >= 0, dc > 0) from A=(r1,c1) to B=(r2,c2).
 func (Solver) Part2(input []byte) (string, error) {
-	return "", errors.New("part 2 not implemented yet")
+	width, height, stride, err := gridMetrics(input)
+	if err != nil {
+		return "", err
+	}
+	if width < 2 || height < 2 {
+		return "0", nil
+	}
+
+	type point struct{ r, c int }
+	trees := make([]point, 0, (width*height)/8)
+	for r := range height {
+		rowStart := r * stride
+		for c := range width {
+			if input[rowStart+c] == '#' {
+				trees = append(trees, point{r: r, c: c})
+			}
+		}
+	}
+
+	n := len(trees)
+	var total int64
+	for i := range n {
+		r1, c1 := trees[i].r, trees[i].c
+		maxR2 := min(height-1, r1+c1)
+		for j := i + 1; j < n; j++ {
+			r2, c2 := trees[j].r, trees[j].c
+			if r2 > maxR2 {
+				break
+			}
+			dc := c2 - c1
+			if dc <= 0 || r2+dc >= height {
+				continue
+			}
+			dr := r2 - r1
+			if input[(r1+dc)*stride+(c1-dr)] == '#' && input[(r2+dc)*stride+(c2-dr)] == '#' {
+				total++
+			}
+		}
+	}
+
+	return strconv.FormatInt(total, 10), nil
 }
 
 func gridMetrics(input []byte) (width, height, stride int, err error) {
