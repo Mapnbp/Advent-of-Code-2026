@@ -2,16 +2,14 @@
 
 ## What Was Done
 
-This version moves the three hottest stages of Day 3 into `amd64` assembly (`asm_amd64.s`), keeping a portable `!amd64` fallback (`asm_generic.go`) and `Part1Int64`/`Part2Int64` entry points:
+This version moves the hottest stages of Day 3 into `amd64` assembly (`asm_amd64.s`), keeping a portable `!amd64` fallback (`asm_generic.go`) and `Part1Int64`/`Part2Int64` entry points:
 
-1. **32-byte AVX2 tree extraction (`extractRowColsAVX2`)**:
-   - Loads 32 grid bytes at once via `VMOVDQU`, compares against `'#'` with `VPCMPEQB`, and extracts a 32-bit bitmask via `VPMOVMSKB`.
-   - Empty 32-byte chunks (over 90% of a sparse forest) are skipped in one branch, while matching bits are extracted with `BSFL` and `x & (x - 1)` directly into `int32` column indices.
-2. **Bounds-check-free Part 1 kernel (`countLightRowAsm`)**:
-   - Processes light rows in `O(T * sqrt(T))` using `int32` column arrays, direct pointer arithmetic (`input + rBottom*stride`), and early exit when `r1 + side >= height`.
-3. **Packed 64-bit coordinates + strided Part 2 kernel (`part2RangeAsm`)**:
-   - Packs `(r << 32) | c` into a single `uint64`, halving memory footprint and cache traffic compared to 16-byte `int` pairs.
-   - Loads both coordinates in one `MOVQ`, prunes on `r2 > r1 + c1` and `r2 + dc >= height`, and checks the remaining two corners directly against `input` without Go bounds checks across `GOMAXPROCS` strided workers.
+1. **Zero-heap single-pass Part 1 (`Part1Int64`, `0 B/op`, `0 allocs/op`)**:
+   - Uses a single 1 KB stack buffer (`[256]int32`) per row, avoiding `treeCols`/`rowOffsets` heap allocations and copies.
+   - Extracts tree columns with 32-byte AVX2 (`extractRowColsAVX2`) and counts squares immediately via `countLightRowAsm` (`CMPB` directly on L1-resident `input`). Falls back to `part1Fallback` (`O(T * sqrt(T))`) if any row exceeds `32` trees or `256` columns.
+2. **Pooled Part 2 (`Part2Int64`, `~1.2 KB/op`)**:
+   - Reuses the 1 KB stack row buffer during AVX2 extraction and pools the packed `uint64` (`(r<<32)|c`) slice via `sync.Pool`, cutting heap traffic by ~95%.
+   - Runs `part2RangeAsm` across `GOMAXPROCS` strided workers without Go bounds checks.
 
 ## Benchmark Comparison
 
@@ -22,8 +20,8 @@ Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) on a `1
 | Initial sparse Go | 98,145 ns/op | 2,022,216 ns/op | 1.1 KB P1 / 40.9 KB P2 |
 | 64-bit bitset Go | 135,801 ns/op | - | 3.4 KB P1 |
 | Optimized Go (`days/day03`) | 39,347 ns/op | 927,110 ns/op | 21.6 KB P1 / 41.9 KB P2 |
-| Hyper-optimized (`Part1` / `Part2`) | 19,239 ns/op | 775,894 ns/op | 11.9 KB P1 / 22.0 KB P2 |
-| Hyper-optimized (`Part1Int64` / `Part2Int64`) | 19,613 ns/op | 843,363 ns/op | 11.9 KB P1 / 21.9 KB P2 |
+| Hyper-optimized (`Part1` / `Part2`) | 19,245 ns/op | 809,218 ns/op | 4 B P1 / 1.3 KB P2 |
+| Hyper-optimized (`Part1Int64` / `Part2Int64`) | 16,848 ns/op | 733,278 ns/op | 0 B P1 (0 allocs) / 1.2 KB P2 |
 
 ## Running
 

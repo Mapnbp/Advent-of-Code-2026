@@ -10,6 +10,18 @@ import (
 	"sync"
 )
 
+const (
+	maxRowBuf     = 256
+	lightRowLimit = 32
+)
+
+var treesPool = sync.Pool{
+	New: func() any {
+		s := make([]uint64, 0, 2048)
+		return &s
+	},
+}
+
 // Part1 counts grid-aligned squares whose four corners are trees ('#').
 func Part1(input []byte) (string, error) {
 	n, err := Part1Int64(input)
@@ -28,8 +40,8 @@ func Part2(input []byte) (string, error) {
 	return strconv.FormatInt(n, 10), nil
 }
 
-// Part1Int64 counts grid-aligned squares using AVX2 tree extraction and
-// amd64 assembly for light rows.
+// Part1Int64 counts grid-aligned squares in a single pass over rows using a 1 KB
+// stack buffer and AVX2 extraction, achieving 0 heap allocations on sparse grids.
 func Part1Int64(input []byte) (int64, error) {
 	width, height, stride, err := gridMetrics(input)
 	if err != nil {
@@ -39,57 +51,31 @@ func Part1Int64(input []byte) (int64, error) {
 		return 0, nil
 	}
 
-	rowOffsets := make([]int, height+1)
-	treeCols := make([]int32, 0, (width*height)/8)
-	rowBuf := make([]int32, width)
-
-	for r := range height {
-		rowStart := r * stride
-		cnt := extractRowColsAVX2(&input[rowStart], width, &rowBuf[0])
-		if cnt < 0 {
-			cnt = 0
-			for c := range width {
-				if input[rowStart+c] == '#' {
-					rowBuf[cnt] = int32(c)
-					cnt++
-				}
+	if width <= maxRowBuf {
+		var rowBuf [maxRowBuf]int32
+		var total int64
+		for r1 := range height - 1 {
+			cnt := extractRowColsAVX2(&input[r1*stride], width, &rowBuf[0])
+			if cnt < 0 || cnt > lightRowLimit {
+				return part1Fallback(input, width, height, stride), nil
 			}
-		}
-		treeCols = append(treeCols, rowBuf[:cnt]...)
-		rowOffsets[r+1] = len(treeCols)
-	}
-
-	totalTrees := len(treeCols)
-	if totalTrees < 4 {
-		return 0, nil
-	}
-
-	threshold := max(int(math.Sqrt(float64(totalTrees))), 8)
-	var total int64
-
-	for r1 := range height - 1 {
-		start, end := rowOffsets[r1], rowOffsets[r1+1]
-		rowLen := end - start
-		if rowLen < 2 {
-			continue
-		}
-		if rowLen <= threshold {
-			res := countLightRowAsm(&input[0], r1, &treeCols[start], rowLen, height, stride)
-			if res >= 0 {
-				total += res
-			} else {
-				total += countLightRowFallback(input, r1, treeCols[start:end], height, stride)
+			if cnt < 2 {
+				continue
 			}
-		} else {
-			total += countHeavyRow(input, r1, treeCols, rowOffsets, width, height, stride)
+			res := countLightRowAsm(&input[0], r1, &rowBuf[0], cnt, height, stride)
+			if res < 0 {
+				return part1Fallback(input, width, height, stride), nil
+			}
+			total += res
 		}
+		return total, nil
 	}
 
-	return total, nil
+	return part1Fallback(input, width, height, stride), nil
 }
 
-// Part2Int64 counts grid-aligned and rotated squares using AVX2 extraction,
-// packed 64-bit coordinates, and strided amd64 assembly workers.
+// Part2Int64 counts grid-aligned and rotated squares using a 1 KB stack row buffer,
+// pooled 64-bit coordinate storage, and strided amd64 assembly workers.
 func Part2Int64(input []byte) (int64, error) {
 	width, height, stride, err := gridMetrics(input)
 	if err != nil {
@@ -99,8 +85,20 @@ func Part2Int64(input []byte) (int64, error) {
 		return 0, nil
 	}
 
-	trees := make([]uint64, 0, (width*height)/8)
-	rowBuf := make([]int32, width)
+	bufPtr := treesPool.Get().(*[]uint64)
+	trees := (*bufPtr)[:0]
+	defer func() {
+		*bufPtr = trees
+		treesPool.Put(bufPtr)
+	}()
+
+	var stackRow [maxRowBuf]int32
+	var rowBuf []int32
+	if width <= maxRowBuf {
+		rowBuf = stackRow[:]
+	} else {
+		rowBuf = make([]int32, width)
+	}
 
 	for r := range height {
 		rowStart := r * stride
@@ -138,8 +136,11 @@ func Part2Int64(input []byte) (int64, error) {
 		return runRange(0, 1), nil
 	}
 
+	var partials [64]int64
+	if workers > len(partials) {
+		workers = len(partials)
+	}
 	var wg sync.WaitGroup
-	partials := make([]int64, workers)
 	wg.Add(workers)
 	for w := range workers {
 		go func(id int) {
@@ -150,29 +151,56 @@ func Part2Int64(input []byte) (int64, error) {
 	wg.Wait()
 
 	var total int64
-	for _, p := range partials {
-		total += p
+	for w := range workers {
+		total += partials[w]
 	}
 	return total, nil
 }
 
-func countLightRowFallback(input []byte, r1 int, row1 []int32, height, stride int) int64 {
-	var count int64
-	for i := range len(row1) {
-		c1 := int(row1[i])
-		for j := i + 1; j < len(row1); j++ {
-			c2 := int(row1[j])
-			side := c2 - c1
-			if r1+side >= height {
-				break
-			}
-			bottom := (r1 + side) * stride
-			if input[bottom+c1] == '#' && input[bottom+c2] == '#' {
-				count++
+func part1Fallback(input []byte, width, height, stride int) int64 {
+	rowOffsets := make([]int, height+1)
+	treeCols := make([]int32, 0, (width*height)/8)
+	for r := range height {
+		rowStart := r * stride
+		for c := range width {
+			if input[rowStart+c] == '#' {
+				treeCols = append(treeCols, int32(c))
 			}
 		}
+		rowOffsets[r+1] = len(treeCols)
 	}
-	return count
+	totalTrees := len(treeCols)
+	if totalTrees < 4 {
+		return 0
+	}
+	threshold := max(int(math.Sqrt(float64(totalTrees))), 8)
+	var total int64
+	for r1 := range height - 1 {
+		start, end := rowOffsets[r1], rowOffsets[r1+1]
+		if end-start < 2 {
+			continue
+		}
+		if end-start <= threshold {
+			row1 := treeCols[start:end]
+			for i := range len(row1) {
+				c1 := int(row1[i])
+				for j := i + 1; j < len(row1); j++ {
+					c2 := int(row1[j])
+					side := c2 - c1
+					if r1+side >= height {
+						break
+					}
+					bottom := (r1 + side) * stride
+					if input[bottom+c1] == '#' && input[bottom+c2] == '#' {
+						total++
+					}
+				}
+			}
+		} else {
+			total += countHeavyRow(input, r1, treeCols, rowOffsets, width, height, stride)
+		}
+	}
+	return total
 }
 
 func countHeavyRow(input []byte, r1 int, treeCols []int32, rowOffsets []int, width, height, stride int) int64 {
