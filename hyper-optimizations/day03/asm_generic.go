@@ -10,6 +10,10 @@ func countLightRowAsm(input *byte, r1 int, row1 *int32, rowLen int, height int, 
 	return -1
 }
 
-func part2RangeAsm(input *byte, stride int, height int, trees *uint64, n int, start int, step int) int64 {
+func packRowBitsAVX2(row *byte, width int, bitsOut *uint64) int {
+	return -1
+}
+
+func part2BitmaskAsm(gridBits *uint64, input *byte, stride int, height int, width int) int64 {
 	return -1
 }

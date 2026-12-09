@@ -5,22 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"runtime"
 	"strconv"
-	"sync"
 )
 
 const (
 	maxRowBuf     = 256
 	lightRowLimit = 32
 )
-
-var treesPool = sync.Pool{
-	New: func() any {
-		s := make([]uint64, 0, 2048)
-		return &s
-	},
-}
 
 // Part1 counts grid-aligned squares whose four corners are trees ('#').
 func Part1(input []byte) (string, error) {
@@ -74,8 +65,8 @@ func Part1Int64(input []byte) (int64, error) {
 	return part1Fallback(input, width, height, stride), nil
 }
 
-// Part2Int64 counts grid-aligned and rotated squares using a 1 KB stack row buffer,
-// pooled 64-bit coordinate storage, and strided amd64 assembly workers.
+// Part2Int64 counts grid-aligned and rotated squares with zero heap allocations
+// on grids up to 256x256 using AVX2 bit-packing and bitmask-filtered assembly.
 func Part2Int64(input []byte) (int64, error) {
 	width, height, stride, err := gridMetrics(input)
 	if err != nil {
@@ -85,76 +76,24 @@ func Part2Int64(input []byte) (int64, error) {
 		return 0, nil
 	}
 
-	bufPtr := treesPool.Get().(*[]uint64)
-	trees := (*bufPtr)[:0]
-	defer func() {
-		*bufPtr = trees
-		treesPool.Put(bufPtr)
-	}()
-
-	var stackRow [maxRowBuf]int32
-	var rowBuf []int32
-	if width <= maxRowBuf {
-		rowBuf = stackRow[:]
-	} else {
-		rowBuf = make([]int32, width)
-	}
-
-	for r := range height {
-		rowStart := r * stride
-		cnt := extractRowColsAVX2(&input[rowStart], width, &rowBuf[0])
-		if cnt < 0 {
-			cnt = 0
-			for c := range width {
-				if input[rowStart+c] == '#' {
-					rowBuf[cnt] = int32(c)
-					cnt++
-				}
+	if width <= maxRowBuf && height <= maxRowBuf {
+		var gridBits [maxRowBuf][4]uint64
+		ok := true
+		for r := range height {
+			if packRowBitsAVX2(&input[r*stride], width, &gridBits[r][0]) < 0 {
+				ok = false
+				break
 			}
 		}
-		hi := uint64(r) << 32
-		for _, c := range rowBuf[:cnt] {
-			trees = append(trees, hi|uint64(uint32(c)))
+		if ok {
+			res := part2BitmaskAsm(&gridBits[0][0], &input[0], stride, height, width)
+			if res >= 0 {
+				return res, nil
+			}
 		}
 	}
 
-	n := len(trees)
-	if n < 4 {
-		return 0, nil
-	}
-
-	runRange := func(start, step int) int64 {
-		res := part2RangeAsm(&input[0], stride, height, &trees[0], n, start, step)
-		if res >= 0 {
-			return res
-		}
-		return part2RangeFallback(input, stride, height, trees, n, start, step)
-	}
-
-	workers := runtime.GOMAXPROCS(0)
-	if n < 512 || workers <= 1 {
-		return runRange(0, 1), nil
-	}
-
-	var partials [64]int64
-	if workers > len(partials) {
-		workers = len(partials)
-	}
-	var wg sync.WaitGroup
-	wg.Add(workers)
-	for w := range workers {
-		go func(id int) {
-			partials[id] = runRange(id, workers)
-			wg.Done()
-		}(w)
-	}
-	wg.Wait()
-
-	var total int64
-	for w := range workers {
-		total += partials[w]
-	}
-	return total, nil
+	return part2Fallback(input, width, height, stride), nil
 }
 
 func part1Fallback(input []byte, width, height, stride int) int64 {
@@ -226,31 +165,38 @@ func countHeavyRow(input []byte, r1 int, treeCols []int32, rowOffsets []int, wid
 	return count
 }
 
-func part2RangeFallback(input []byte, stride, height int, trees []uint64, n, start, step int) int64 {
-	var sub int64
-	for i := start; i < n; i += step {
-		p1 := trees[i]
-		r1 := int(p1 >> 32)
-		c1 := int(uint32(p1))
+func part2Fallback(input []byte, width, height, stride int) int64 {
+	type point struct{ r, c int }
+	trees := make([]point, 0, (width*height)/8)
+	for r := range height {
+		rowStart := r * stride
+		for c := range width {
+			if input[rowStart+c] == '#' {
+				trees = append(trees, point{r: r, c: c})
+			}
+		}
+	}
+	n := len(trees)
+	var total int64
+	for i := range n {
+		r1, c1 := trees[i].r, trees[i].c
 		maxR2 := min(height-1, r1+c1)
 		for j := i + 1; j < n; j++ {
-			p2 := trees[j]
-			r2 := int(p2 >> 32)
+			r2, c2 := trees[j].r, trees[j].c
 			if r2 > maxR2 {
 				break
 			}
-			c2 := int(uint32(p2))
 			dc := c2 - c1
 			if dc <= 0 || r2+dc >= height {
 				continue
 			}
 			dr := r2 - r1
 			if input[(r1+dc)*stride+(c1-dr)] == '#' && input[(r2+dc)*stride+(c2-dr)] == '#' {
-				sub++
+				total++
 			}
 		}
 	}
-	return sub
+	return total
 }
 
 func gridMetrics(input []byte) (width, height, stride int, err error) {
