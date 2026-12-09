@@ -2,26 +2,26 @@
 
 ## Problem Summary
 
-The Christmas train stops in a misty forest where the elves need to determine whether the area is a natural old-growth forest or an artificial plantation. Given a 2D grid of trees (`#`) and ground (`.`), Part 1 counts how many times four trees sit at the four corners of a grid-aligned square.
+The Christmas train stops in a misty forest where the elves need to determine whether the area is a natural old-growth forest or an artificial plantation. Given a 2D grid of trees (`#`) and ground (`.`), we count squares formed by four trees at their corners:
+
+- **Part 1**: Count only grid-aligned squares.
+- **Part 2**: Count squares at any rotation.
 
 ## Approach and Complexity
 
 1. **Zero-copy grid metrics**: `gridMetrics` validates uniform row width and computes `(width, height, stride)` directly on `[]byte` without allocating a 2D grid.
-2. **Heavy-light row decomposition (`O(R*C + T*sqrt(T))`)**:
-   - Collect all `T` tree column indices into one flat `treeCols` slice indexed by `rowOffsets`.
-   - Set `threshold = sqrt(T)`:
-     - **Light rows** (`len(row) <= threshold`): enumerate column pairs `(c1, c2)` in that row and check `(r1 + side, c1)` and `(r1 + side, c2)` in `O(1)` directly on `input`, breaking early when `r1 + side >= height`. Total work across all light rows is `O(T * sqrt(T))`.
-     - **Heavy rows** (`len(row) > threshold`): there are at most `sqrt(T)` such rows. For each heavy row `r1`, scan trees `c1` in each lower row `r2 > r1` (`side = r2 - r1`) and check the remaining 3 corners in `O(1)`, breaking early when `c1 + side >= width`. Total work across all heavy rows is `O(sqrt(T) * T) = O(T * sqrt(T))`.
+2. **Part 1 (`O(R*C + T*sqrt(T))` heavy-light decomposition)**: Collects all `T` tree column indices into one flat `treeCols` slice indexed by `rowOffsets`. Light rows (`<= sqrt(T)`) enumerate intra-row pairs, while heavy rows (`> sqrt(T)`) scan lower rows, guaranteeing `O(T * sqrt(T))` worst-case work.
+3. **Part 2 (`O(R*C + T^2)` canonical edge enumeration)**: Every square at any rotation has a unique directed edge `AB` with `dr = r2 - r1 >= 0` and `dc = c2 - c1 > 0`. Given `A = (r1, c1)` and `B = (r2, c2)` in row-major order, the remaining two corners are uniquely `(r1 + dc, c1 - dr)` and `(r2 + dc, c2 - dr)`. Bounds simplify to `r2 <= r1 + c1` (enabling early `break`) and `r2 + dc < height`.
 
-- **Time Complexity**: `O(R * C + T * sqrt(T))` where `T` is the number of trees (`#`).
-- **Space Complexity**: `O(R + T)` for `rowOffsets` and `treeCols`.
+- **Space Complexity**: `O(R + T)` for Part 1, `O(T)` for Part 2.
 
 ## Benchmarks
 
 Measured on `Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz` (`windows/amd64`) on a `140x140` grid (~10% trees):
 
 ```text
-BenchmarkPart1-8   29463   44596 ns/op   21636 B/op   3 allocs/op
+BenchmarkPart1-8   31952     38939 ns/op   21636 B/op   3 allocs/op
+BenchmarkPart2-8     588   2022216 ns/op   40965 B/op   2 allocs/op
 ```
 
 ## Running
